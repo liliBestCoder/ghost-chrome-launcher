@@ -131,8 +131,8 @@ def exercise(server, browser, temp):
         page.goto("about:blank")
     saved = deepcopy(profiles)
     calls.clear()
-    with plugin(ROOT/"build/dist-1.0.1", server, temp/"new") as (url, new):
-        assert old["version"] == "1.0.0" and new == {**old, "version":"1.0.1"}
+    with plugin(ROOT/"build/dist-1.0.2", server, temp/"new") as (url, new):
+        assert old["version"] == "1.0.0" and new == {**old, "version":"1.0.2"}
         page.goto(url)
         rows = page.locator(".profile")
         expect(rows).to_have_count(2)
@@ -142,6 +142,14 @@ def exercise(server, browser, temp):
         assert page.locator("img.brand").evaluate("el => el.complete && el.naturalWidth === 192")
         page.locator("#refresh").click()
         expect(page.locator("#refresh")).to_be_enabled()
+        assert page.locator("img.brand").evaluate("""el => {
+            const ctx = document.createElement("canvas").getContext("2d");
+            ctx.canvas.width = ctx.canvas.height = 192;
+            ctx.drawImage(el, 0, 0);
+            const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+            return [[0, 0], [191, 0], [0, 191], [191, 191]].every(([x, y]) => alpha(x, y) === 0)
+                && alpha(96, 96) >= 250;
+        }""")
         assert profiles == saved and not calls, "Viewing existing profiles must not write targets"
         rows.first.get_by_text("编辑", exact=True).click()
         expect(page.locator("#data-dir")).to_have_value(work)
@@ -197,4 +205,4 @@ if __name__ == "__main__":
                 chrome.close()
         finally:
             server.shutdown()
-    print("PASS: signed 1.0.0 -> 1.0.1 -> 1.0.0 with shared mock Ghost targets and no migration")
+    print("PASS: signed 1.0.0 -> 1.0.2 -> 1.0.0 with shared mock Ghost targets and no migration")
