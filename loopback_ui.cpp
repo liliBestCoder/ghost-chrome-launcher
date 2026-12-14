@@ -113,7 +113,7 @@ void Reply(SOCKET client, const char* status, const char* type,
         "\r\nContent-Type: " + type + "\r\nContent-Length: " + std::to_string(body.size()) +
         "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff"
         "\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none';"
-        " script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none';"
+        " script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none';"
         " form-action 'none'; frame-ancestors " + frameAncestor + "\r\n\r\n";
     Send(client, header);
     Send(client, body);
@@ -123,7 +123,7 @@ void Reply(SOCKET client, const char* status, const char* type,
 LoopbackUi::LoopbackUi(const std::filesystem::path& directory, std::string frameAncestor)
     : prefix_(RandomPrefix()), frameAncestor_(std::move(frameAncestor)),
       html_(LoadAsset(directory / "index.html")), javascript_(LoadAsset(directory / "app.js")),
-      css_(LoadAsset(directory / "style.css")) {
+      css_(LoadAsset(directory / "style.css")), icon_(LoadAsset(directory.parent_path() / "icon.png")) {
     Socket socket{::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)};
     if (socket.value == INVALID_SOCKET) throw std::runtime_error("UI socket unavailable");
     const BOOL exclusive = TRUE;
@@ -165,6 +165,8 @@ void LoopbackUi::Serve(const Dispatch& dispatch) const {
             reply("200 OK", "text/javascript; charset=utf-8", javascript_);
         } else if (request.method == "GET" && request.path == prefix_ + "style.css") {
             reply("200 OK", "text/css; charset=utf-8", css_);
+        } else if (request.method == "GET" && request.path == prefix_ + "icon.png") {
+            reply("200 OK", "image/png", icon_);
         } else if (request.method == "POST" && request.path == prefix_ + "api" &&
                    request.headers["x-chrome-launcher"] == "1" &&
                    request.headers["origin"] == "http://" + authority_ &&

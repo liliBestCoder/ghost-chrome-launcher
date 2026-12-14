@@ -9,51 +9,70 @@
 </head>
 <body>
 <main>
-    <header class="toolbar">
-        <h1>Chrome 多开</h1>
-        <div class="actions">
-            <button id="add" class="primary" type="button">＋ 添加实例</button>
+    <header>
+        <img class="brand" src="./icon.png" width="46" height="46" alt="">
+        <div class="heading">
+            <h1>Chrome 多开</h1>
+            <p id="summary">正在读取实例…</p>
         </div>
+        <button id="add" class="primary" disabled>＋ 新建实例</button>
     </header>
-    <section class="inventory" aria-labelledby="profiles-title">
-        <div class="inventory-header">
-            <h2 id="profiles-title">实例列表</h2>
-            <span id="summary"></span>
+    <details id="detection" hidden>
+        <summary id="detected"></summary>
+        <p id="install-path"></p>
+    </details>
+    <section aria-labelledby="profiles-title">
+        <div class="tools">
+            <h2 id="profiles-title">我的实例</h2>
+            <div>
+                <button id="refresh">刷新</button>
+                <button id="batch" disabled>启动全部</button>
+            </div>
         </div>
-        <div class="columns" id="columns" hidden aria-hidden="true">
-            <span>Target 别名</span><span>用户数据目录</span><span>上游节点</span><span>状态</span><span>操作</span>
-        </div>
+        <p id="status" role="status" aria-live="polite"></p>
         <ul id="profiles"></ul>
+        <div id="empty" hidden>
+            <div class="stack" aria-hidden="true"><i></i><i></i><i>＋</i></div>
+            <h2>创建第一个 Chrome 实例</h2>
+            <p>为每个实例选择独立的用户数据目录和网络节点。</p>
+            <button id="first" class="primary">新建实例</button>
+        </div>
     </section>
-    <p id="status" role="status" aria-live="polite"></p>
 </main>
 <dialog id="profile-dialog" aria-labelledby="form-title">
-    <div class="dialog-header">
-        <h2 id="form-title">添加实例</h2>
-    </div>
-        <form id="profile-form">
-            <label>Target 别名
-                <input id="profile-name" autofocus required maxlength="80" placeholder="工作浏览器">
-            </label>
-            <label>用户数据目录
-                <input id="data-dir" required maxlength="1024" spellcheck="false"
-                       placeholder="D:\Chrome Profiles\Work">
-            </label>
-            <label>上游节点
-                <select id="node" required></select>
-            </label>
-            <label id="executable-field">Chrome 程序
-                <input id="chrome-path" required maxlength="1024" spellcheck="false"
-                       placeholder="C:\Program Files\Google\Chrome\Application\chrome.exe"
-                       aria-describedby="chrome-path-hint">
-                <span class="muted" id="chrome-path-hint"></span>
-            </label>
-            <p id="form-status" role="status" aria-live="polite"></p>
-            <div class="actions dialog-actions">
-                <button type="button" id="cancel">取消</button>
-                <button class="primary" type="submit">保存配置</button>
-            </div>
-        </form>
+    <form id="profile-form">
+        <h2 id="form-title">新建实例</h2>
+        <label>实例名称（Target 别名）
+            <input id="profile-name" autofocus required maxlength="80" placeholder="工作浏览器">
+        </label>
+        <label>用户数据目录
+            <input id="data-dir" required maxlength="1024" spellcheck="false"
+                   placeholder="D:\Chrome Profiles\Work" aria-describedby="dir-hint">
+            <small id="dir-hint">每个实例使用独立的本地目录。修改路径不会搬移原有数据。</small>
+        </label>
+        <label>网络节点
+            <select id="node" required></select>
+        </label>
+        <label id="executable-field">Chrome 程序
+            <input id="chrome-path" required maxlength="1024" spellcheck="false"
+                   placeholder="C:\Program Files\Google\Chrome\Application\chrome.exe"
+                   aria-describedby="chrome-path-hint">
+            <small id="chrome-path-hint"></small>
+        </label>
+        <p id="form-status" role="status" aria-live="polite"></p>
+        <footer>
+            <button type="button" id="cancel">取消</button>
+            <button class="primary" type="submit" id="save">保存配置</button>
+        </footer>
+    </form>
+</dialog>
+<dialog id="stop-dialog" aria-labelledby="stop-title">
+    <h2 id="stop-title"></h2>
+    <p>Ghost 将结束此实例及其子进程，请先保存工作。</p>
+    <footer>
+        <button id="back" autofocus>取消</button>
+        <button class="danger" id="confirm-stop">确认停止</button>
+    </footer>
 </dialog>
 </body>
 </html>

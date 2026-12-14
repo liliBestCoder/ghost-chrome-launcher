@@ -1,7 +1,7 @@
 {
   "v": 1,
   "id": "com.ghostproxifier.chrome-launcher",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": {
     "zh": "Chrome 多开",
     "en": "Chrome Launcher"

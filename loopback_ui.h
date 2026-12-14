@@ -28,4 +28,5 @@ private:
     std::string html_;
     std::string javascript_;
     std::string css_;
+    std::string icon_;
 };

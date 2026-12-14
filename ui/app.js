@@ -76,51 +76,55 @@ function button(label, onClick, disabled, className = "") {
     return element;
 }
 
+function element(tag, cls, text) {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return el;
+}
+
 function renderProfiles() {
     const list = byId("profiles");
+    const runningCount = profiles.filter(p => p.status === "running").length;
+    byId("refresh").disabled = busy;
+    byId("first").disabled = busy;
+    byId("batch").disabled = busy || profiles.length === runningCount;
+    byId("empty").hidden = !dataLoaded || profiles.length !== 0;
+    if (!dataLoaded) return;
+    byId("summary").textContent = `${profiles.length} 个实例 · ${runningCount} 个运行中`;
+    byId("detection").hidden = false;
+    byId("detected").textContent = detectedPath
+        ? "已定位 chrome.exe · 查看安装路径" : "未自动找到 Chrome，可在新建时填写路径";
+    byId("install-path").textContent = detectedPath || "请填写本机 chrome.exe 的完整路径。";
     list.replaceChildren();
-    byId("columns").hidden = profiles.length === 0;
-    const runningCount = profiles.filter(profile => profile.status === "running").length;
-    byId("summary").textContent = dataLoaded ? `${profiles.length} 个实例 · ${runningCount} 个运行中` : "";
-    if (!profiles.length) {
-        if (dataLoaded) {
-            const empty = document.createElement("li");
-            empty.className = "empty";
-            empty.textContent = "暂无实例。点击「添加实例」配置一个 Chrome。";
-            list.append(empty);
-        }
-        return;
-    }
     for (const profile of profiles) {
-        const item = document.createElement("li");
-        item.className = "profile";
-        const name = document.createElement("strong");
-        const path = document.createElement("span");
-        const upstream = document.createElement("span");
-        const state = document.createElement("span");
         const running = profile.status === "running";
-        name.textContent = profile.name;
-        path.className = "data-path";
-        path.dataset.label = "用户数据目录";
-        path.textContent = profile.dataDir;
-        upstream.className = "upstream";
-        upstream.dataset.label = "上游节点";
-        upstream.textContent = nodeName(profile.proxyNodeId);
-        state.className = running ? "state running" : "state";
-        state.textContent = running ? "运行中" : "已停止";
-        const actions = document.createElement("div");
-        actions.className = "actions";
-        actions.append(button("编辑", () => edit(profile), running));
-        if (running) actions.append(button("停止", () => control(profile, false), false, "stop"));
-        else actions.append(button("启动", () => control(profile, true), false, "start"));
-        item.append(name, path, upstream, state, actions);
+        const item = element("li", "profile");
+        const identity = element("div", "identity");
+        const avatar = element("span", "avatar", (Array.from(profile.name)[0] || "C").toUpperCase());
+        avatar.setAttribute("aria-hidden", "true");
+        const info = element("div", "info");
+        const state = element("span", running ? "state running" : "state", running ? "运行中" : "已停止");
+        const detail = element("p", "detail");
+        detail.append(element("span", "upstream", nodeName(profile.proxyNodeId)), " · ",
+                      element("span", "data-path", profile.dataDir));
+        info.append(element("strong", "", profile.name), state, detail);
+        identity.append(avatar, info);
+        const actions = element("div", "actions");
+        if (running) {
+            actions.append(button("停止", () => confirmStop(profile), false, "danger"));
+        } else {
+            actions.append(button("编辑", () => edit(profile), false),
+                           button("启动", () => launch([profile]), false, "primary"));
+        }
+        item.append(identity, actions);
         list.append(item);
     }
 }
 
 function edit(profile) {
     editing = profile ? profile.targetId : null;
-    byId("form-title").textContent = editing ? "编辑实例" : "添加实例";
+    byId("form-title").textContent = editing ? "编辑实例" : "新建实例";
     byId("executable-field").hidden = Boolean(editing);
     chromePath.required = !editing;
     chromePath.value = detectedPath;
@@ -133,6 +137,7 @@ function edit(profile) {
     formStatus.textContent = "";
     formStatus.className = "";
     dialog.showModal();
+    byId("profile-name").select();
 }
 
 function setBusy(value) {
@@ -163,7 +168,8 @@ async function syncVisibleList() {
         const result = await call({ action: "list" });
         if (startedAt !== revision) return;
         const firstLoad = !dataLoaded;
-        const changed = JSON.stringify(profiles) !== JSON.stringify(result.profiles) ||
+        const changed = detectedPath !== result.chromePath ||
+                        JSON.stringify(profiles) !== JSON.stringify(result.profiles) ||
                         JSON.stringify(nodes) !== JSON.stringify(result.nodes);
         applyList(result);
         if (firstLoad) {
@@ -199,15 +205,47 @@ async function run(operation, waiting = "", message = status) {
     }
 }
 
-function control(profile, launch) {
+function launch(selection) {
     run(async () => {
-        await call({ action: launch ? "launch" : "stop", targetId: profile.targetId });
+        const failed = [];
+        let submitted = 0;
+        for (const profile of selection) {
+            status.textContent = `正在启动「${profile.name}」，请留意 Ghost 的启动确认。`;
+            try {
+                await call({ action: "launch", targetId: profile.targetId });
+                submitted++;
+            } catch (error) {
+                const reason = error instanceof TypeError ? errors.host_unavailable : error.message;
+                failed.push(profile.name + " · " + reason);
+            }
+        }
         await refresh();
-        status.textContent = launch
-            ? `已向 Ghost 提交「${profile.name}」的启动。`
-            : `已向 Ghost 提交「${profile.name}」的停止。`;
-    }, launch ? "正在启动 Chrome。如 Ghost 弹出确认窗口，请确认启动。" : "正在停止 Chrome…");
+        status.className = failed.length ? "error" : "";
+        status.textContent = (submitted ? `已提交 ${submitted} 个启动请求。` : "") + failed.join(" / ");
+    });
 }
+
+function confirmStop(profile) {
+    const confirm = byId("stop-dialog");
+    byId("stop-title").textContent = `停止「${profile.name}」？`;
+    byId("confirm-stop").onclick = () => {
+        confirm.close();
+        run(async () => {
+            await call({ action: "stop", targetId: profile.targetId });
+            await refresh();
+            status.textContent = `已向 Ghost 提交「${profile.name}」的停止请求。`;
+        }, "正在停止 Chrome…");
+    };
+    confirm.showModal();
+}
+
+byId("back").addEventListener("click", () => byId("stop-dialog").close());
+byId("first").addEventListener("click", () => edit(null));
+byId("batch").addEventListener("click", () => launch(profiles.filter(p => p.status !== "running")));
+byId("refresh").addEventListener("click", () => run(async () => {
+    await refresh();
+    status.textContent = "";
+}, "正在刷新…"));
 
 byId("add").addEventListener("click", () => edit(null));
 byId("cancel").addEventListener("click", () => dialog.close());
